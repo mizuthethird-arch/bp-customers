@@ -94,6 +94,16 @@ describe('recordOrder', () => {
     expect((await createdEvents())[0]?.['data']).toMatchObject({ has_account: true });
   });
 
+  it('never merges two customers when an order carries keys of both', async () => {
+    await record({ customer_email: 'ana@example.test' });
+    await record({ customer_phone: '600111222' });
+    await record({ customer_phone: '600111222', customer_email: 'ana@example.test' });
+    const rows = await customers();
+    expect(rows).toHaveLength(2);
+    const byPhone = rows.find((row) => row['phone_last3'] === '222');
+    expect(byPhone).toMatchObject({ orders_count: 2, email: null });
+  });
+
   it('recognises a guest without phone by email', async () => {
     await record({ customer_email: 'ana@example.test' });
     await record({ customer_email: 'ANA@example.test' });
@@ -114,8 +124,13 @@ describe('recordOrder', () => {
         { variant_id: 'v-tortilla', name: 'Tortilla', qty: 1 },
       ],
     });
-    await record({ customer_phone: '600111222', items: [{ variant_id: 'v-pulpo', name: 'Pulpo á feira (ración)', qty: 1 }] });
-    const [rows] = await db.pool.query<RowDataPacket[]>('SELECT variant_id, name, qty FROM customer_items ORDER BY qty DESC');
+    await record({
+      customer_phone: '600111222',
+      items: [{ variant_id: 'v-pulpo', name: 'Pulpo á feira (ración)', qty: 1 }],
+    });
+    const [rows] = await db.pool.query<RowDataPacket[]>(
+      'SELECT variant_id, name, qty FROM customer_items ORDER BY qty DESC',
+    );
     expect(rows).toEqual([
       { variant_id: 'v-pulpo', name: 'Pulpo á feira (ración)', qty: 3 },
       { variant_id: 'v-tortilla', name: 'Tortilla', qty: 1 },
@@ -123,7 +138,10 @@ describe('recordOrder', () => {
   });
 
   it('accepts an order.created from before the customer fields existed', async () => {
-    const { customer_name: _n, customer_phone: _p, items: _i, ...old } = orderCreated().data;
+    const old: Record<string, unknown> = { ...orderCreated().data };
+    delete old['customer_name'];
+    delete old['customer_phone'];
+    delete old['items'];
     const conn = await db.pool.getConnection();
     try {
       await testService(db.pool).recordOrder(conn, { ...orderCreated(), data: old });

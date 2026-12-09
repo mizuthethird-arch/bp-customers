@@ -45,7 +45,10 @@ beforeAll(async () => {
     },
     '2026-12-03T12:00:00.000Z',
   );
-  await record({ customer_name: 'Brais Otero', customer_id: USER, customer_phone: '611000333' }, '2026-12-02T12:00:00.000Z');
+  await record(
+    { customer_name: 'Brais Otero', customer_id: USER, customer_phone: '611000333' },
+    '2026-12-02T12:00:00.000Z',
+  );
   await record({ customer_name: '50%_off', customer_email: 'x@y.es' }, '2026-11-30T12:00:00.000Z');
 });
 

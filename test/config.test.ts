@@ -17,9 +17,9 @@ const base = {
 };
 
 describe('loadCustomersConfig', () => {
-  it('reads the customers settings and splits the allowed origins', () => {
+  it('reads the customers settings', () => {
     const config = loadCustomersConfig(base);
-    expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://admin.localhost']);
+    expect(config.CUSTOMER_PHONE_PEPPER).toHaveLength(39);
     expect(config.STAFF_COOKIE).toBe('__Host-bp_s_at');
   });
 

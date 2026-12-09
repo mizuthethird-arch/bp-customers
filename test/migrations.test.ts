@@ -31,7 +31,9 @@ describe('migrations', () => {
     await runMigrations(db.pool, 'migrations');
     const [tables] = await db.pool.query<RowDataPacket[]>('SHOW TABLES');
     const names = tables.map((row) => String(Object.values(row)[0]));
-    expect(names).toEqual(expect.arrayContaining(['outbox', 'inbox', 'idempotency_keys', 'customers', 'customer_items']));
+    expect(names).toEqual(
+      expect.arrayContaining(['outbox', 'inbox', 'idempotency_keys', 'customers', 'customer_items']),
+    );
   });
 
   it('gives outbox and inbox the columns that service-kit reads and writes', async () => {
@@ -62,7 +64,9 @@ describe('migrations', () => {
       'last_order_at',
       'orders_count',
     ]);
-    const [keys] = await db.pool.query<RowDataPacket[]>("SHOW INDEX FROM customers WHERE Non_unique = 0 AND Key_name <> 'PRIMARY'");
+    const [keys] = await db.pool.query<RowDataPacket[]>(
+      "SHOW INDEX FROM customers WHERE Non_unique = 0 AND Key_name <> 'PRIMARY'",
+    );
     expect([...new Set(keys.map((row) => String(row['Key_name'])))].sort()).toEqual([
       'uq_customers_email',
       'uq_customers_phone',
