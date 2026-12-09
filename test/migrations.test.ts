@@ -27,11 +27,11 @@ async function schema(): Promise<string[]> {
 }
 
 describe('migrations', () => {
-  it('creates the outbox, inbox and idempotency_keys tables', async () => {
+  it('creates the outbox, inbox, idempotency_keys, customers and customer_items tables', async () => {
     await runMigrations(db.pool, 'migrations');
     const [tables] = await db.pool.query<RowDataPacket[]>('SHOW TABLES');
     const names = tables.map((row) => String(Object.values(row)[0]));
-    expect(names).toEqual(expect.arrayContaining(['outbox', 'inbox', 'idempotency_keys']));
+    expect(names).toEqual(expect.arrayContaining(['outbox', 'inbox', 'idempotency_keys', 'customers', 'customer_items']));
   });
 
   it('gives outbox and inbox the columns that service-kit reads and writes', async () => {
@@ -48,9 +48,31 @@ describe('migrations', () => {
     expect(rows.map((row) => String(row['Field']))).toEqual(['key', 'scope', 'request_hash', 'response', 'expires_at']);
   });
 
+  it('keeps one customer per user, per phone hash and per email of a venue', async () => {
+    const [rows] = await db.pool.query<RowDataPacket[]>('SHOW COLUMNS FROM customers');
+    expect(rows.map((row) => String(row['Field']))).toEqual([
+      'id',
+      'venue_id',
+      'user_id',
+      'name',
+      'phone_hash',
+      'phone_last3',
+      'email',
+      'first_order_at',
+      'last_order_at',
+      'orders_count',
+    ]);
+    const [keys] = await db.pool.query<RowDataPacket[]>("SHOW INDEX FROM customers WHERE Non_unique = 0 AND Key_name <> 'PRIMARY'");
+    expect([...new Set(keys.map((row) => String(row['Key_name'])))].sort()).toEqual([
+      'uq_customers_email',
+      'uq_customers_phone',
+      'uq_customers_user',
+    ]);
+  });
+
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 2, 'migrations');
+    await migrateDown(db.pool, 3, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);
