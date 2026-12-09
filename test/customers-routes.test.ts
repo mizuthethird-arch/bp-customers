@@ -1,7 +1,9 @@
 import { expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase } from '@barpraza/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asStaff, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
+import { createLogger } from '@barpraza/service-kit';
+import { buildApp } from '../src/app.js';
+import { asStaff, broker, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
 
 const LIST = '/api/v1/customers';
 const USER = '33333333-3333-4333-8333-333333333333';
@@ -99,8 +101,8 @@ describe('GET /api/v1/customers', () => {
 
   it('pages with a cursor', async () => {
     const service = testService(db.pool);
-    const first = await service.list({ limit: 2 });
-    expect(first.items).toHaveLength(2);
+    const first = await service.list({ limit: 1 });
+    expect(first.items).toHaveLength(1);
     expect(first.next_cursor).not.toBeNull();
     const res = await get(`${LIST}?cursor=${encodeURIComponent(String(first.next_cursor))}`);
     expect(res.status).toBe(200);
@@ -157,5 +159,33 @@ describe('GET /api/v1/customers/{id}', () => {
 
   it('answers 403 without customers.view', async () => {
     expect((await get(`${LIST}/x`, floor)).status).toBe(403);
+  });
+});
+
+describe('health and failures', () => {
+  it('answers /readyz when MySQL and the broker are reachable', async () => {
+    expect((await request(app()).get('/readyz')).status).toBe(200);
+  });
+
+  it('answers 500 when the list fails for a reason other than the cursor', async () => {
+    const service = { ...testService(db.pool), list: () => Promise.reject(new Error('db down')) };
+    const broken = buildApp({
+      serviceName: 'bp-customers',
+      pool: db.pool,
+      logger: createLogger('silent'),
+      broker,
+      customers: service,
+      auth: identity.auth,
+    });
+    expect((await asStaff(broken, LIST, viewer)).status).toBe(500);
+  });
+
+  it('lists a guest who left no name', async () => {
+    await record(
+      { customer_name: null, customer_phone: null, customer_email: 'noname@example.test' },
+      '2026-11-01T12:00:00.000Z',
+    );
+    const res = await get(`${LIST}?kind=guest`);
+    expect(res.body.items.some((c: { name: string | null }) => c.name === null)).toBe(true);
   });
 });
