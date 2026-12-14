@@ -21,7 +21,8 @@ export async function startCustomersConsumer(options: {
     bindings: CUSTOMERS_BINDINGS,
     handler: async (event, tx) => {
       if (event.type === 'order.created') await options.customers.recordOrder(tx, event);
-      if (event.type === 'erasure.done') await options.dataRequests.recordReply(tx, event.data.request_id, event.data.service);
+      if (event.type === 'erasure.done')
+        await options.dataRequests.recordReply(tx, event.data.request_id, event.data.service);
     },
     onError: (error) => {
       options.logger.error(

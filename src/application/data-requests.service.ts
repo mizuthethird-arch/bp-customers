@@ -2,7 +2,14 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createAudit, createOutbox, withTransaction, type DbPool } from '@barpraza/service-kit';
 import { strToU8, zipSync } from 'fflate';
 import type { PoolConnection } from 'mysql2/promise';
-import { dueAt, hasOpenOrder, linkExpiresAt, mayResolve, REPLIERS, type DataRequestStatus } from '../domain/data-request.js';
+import {
+  dueAt,
+  hasOpenOrder,
+  linkExpiresAt,
+  mayResolve,
+  REPLIERS,
+  type DataRequestStatus,
+} from '../domain/data-request.js';
 import { latestConsents } from '../infrastructure/consents.repository.js';
 import {
   addReply,
@@ -54,7 +61,11 @@ export interface DataRequestsService {
   /** Opens the erasure of one account, or answers the one already open. It waits while an order is open. */
   openErasure(userId: string): Promise<DataRequest>;
   list(status?: DataRequestStatus): Promise<DataRequest[]>;
-  resolve(actor: StaffActor, id: string, patch: { status: 'done' | 'rejected'; note?: string | undefined }): Promise<ResolveOutcome>;
+  resolve(
+    actor: StaffActor,
+    id: string,
+    patch: { status: 'done' | 'rejected'; note?: string | undefined },
+  ): Promise<ResolveOutcome>;
   /** Counts the answer of one service; the request is closed when every service has answered. */
   recordReply(tx: PoolConnection, requestId: string, service: string): Promise<void>;
   /** Gives the file of an export link once; null for an unknown, used or expired link. */
@@ -106,7 +117,11 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
         'pedidos.json': orders,
         'habituales.json': customerId === null ? [] : await usualItems(pool, customerId),
       };
-      const zip = zipSync(Object.fromEntries(Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value, null, 2))])));
+      const zip = zipSync(
+        Object.fromEntries(
+          Object.entries(files).map(([name, value]) => [name, strToU8(JSON.stringify(value, null, 2))]),
+        ),
+      );
       const token = randomBytes(32).toString('base64url');
       const storageKey = `exports/${randomUUID()}.zip`;
       await deps.store.put(storageKey, zip);
@@ -114,7 +129,15 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
       const outcome = await withTransaction(pool, async (tx): Promise<ExportOutcome> => {
         if ((await findOpenRequest(tx, venueId, userId, 'access')) !== null) return { conflict: 'request_open' };
         const id = randomUUID();
-        await insertRequest(tx, { id, venueId, userId, kind: 'access', status: 'processing', name: profile.display_name, dueAt: dueAt(at) });
+        await insertRequest(tx, {
+          id,
+          venueId,
+          userId,
+          kind: 'access',
+          status: 'processing',
+          name: profile.display_name,
+          dueAt: dueAt(at),
+        });
         await insertExportLink(tx, { tokenHash: sha256(token), requestId: id, storageKey, expiresAt });
         await outbox.enqueue(tx, 'customer.export_ready', {
           customer_id: userId,
@@ -146,7 +169,12 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
           dueAt: dueAt(at),
         });
         const request = (await readRequest(tx, venueId, id)) as StoredRequest;
-        if (request.status === 'pending') await startErasure(tx, request, orders.map((order) => order.id));
+        if (request.status === 'pending')
+          await startErasure(
+            tx,
+            request,
+            orders.map((order) => order.id),
+          );
         return publicView((await readRequest(tx, venueId, id)) as StoredRequest);
       });
     },
@@ -212,7 +240,12 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
         if (hasOpenOrder(orders)) continue;
         await withTransaction(pool, async (tx) => {
           const current = await readRequest(tx, venueId, request.id, true);
-          if (current?.status === 'waiting') await startErasure(tx, current, orders.map((order) => order.id));
+          if (current?.status === 'waiting')
+            await startErasure(
+              tx,
+              current,
+              orders.map((order) => order.id),
+            );
         });
       }
       for (const link of await expiredLinks(pool, now())) {

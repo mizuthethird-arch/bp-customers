@@ -60,7 +60,8 @@ const service = () =>
     pool: db.pool,
     venueId: VENUE,
     orders: {
-      ordersOf: (userId) => (ordersFail ? Promise.reject(new Error('ordering down')) : Promise.resolve(orders[userId] ?? [])),
+      ordersOf: (userId) =>
+        ordersFail ? Promise.reject(new Error('ordering down')) : Promise.resolve(orders[userId] ?? []),
     },
     profiles: { profileOf: (userId) => Promise.resolve(profiles[userId] ?? null) },
     store,
@@ -92,12 +93,23 @@ afterAll(async () => {
   await mysql.stop();
 });
 beforeEach(async () => {
-  for (const table of ['export_links', 'erasure_replies', 'data_requests', 'consents', 'customer_preferences', 'customer_items', 'customers', 'outbox']) {
+  for (const table of [
+    'export_links',
+    'erasure_replies',
+    'data_requests',
+    'consents',
+    'customer_preferences',
+    'customer_items',
+    'customers',
+    'outbox',
+  ]) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
   clock = new Date('2026-12-14T12:00:00.000Z');
   orders = { [ANA]: [order('order-1', 'collected')] };
-  profiles = { [ANA]: { id: ANA, email: 'ana@example.com', display_name: 'Ana Pérez', phone: '+34986123456', locale: 'gl' } };
+  profiles = {
+    [ANA]: { id: ANA, email: 'ana@example.com', display_name: 'Ana Pérez', phone: '+34986123456', locale: 'gl' },
+  };
   files = new Map();
   ordersFail = false;
   await db.pool.query(
@@ -105,8 +117,13 @@ beforeEach(async () => {
      VALUES (?, ?, ?, 'Ana Pérez', ?, '456', 'ana@example.com', NOW(3), NOW(3), 1)`,
     [CUSTOMER_ROW, VENUE, ANA, 'h'.repeat(64)],
   );
-  await db.pool.query("INSERT INTO customer_items (customer_id, variant_id, name, qty) VALUES (?, 'v-1', 'Pulpo', 2)", [CUSTOMER_ROW]);
-  await db.pool.query("INSERT INTO customer_preferences (venue_id, user_id, language, allergen_filter) VALUES (?, ?, 'gl', '[]')", [VENUE, ANA]);
+  await db.pool.query("INSERT INTO customer_items (customer_id, variant_id, name, qty) VALUES (?, 'v-1', 'Pulpo', 2)", [
+    CUSTOMER_ROW,
+  ]);
+  await db.pool.query(
+    "INSERT INTO customer_preferences (venue_id, user_id, language, allergen_filter) VALUES (?, ?, 'gl', '[]')",
+    [VENUE, ANA],
+  );
   await db.pool.query(
     "INSERT INTO consents (id, venue_id, user_id, kind, granted, policy_version, source) VALUES (?, ?, ?, 'privacy', 1, '1', 'pwa')",
     [randomUUID(), VENUE, ANA],
@@ -114,11 +131,16 @@ beforeEach(async () => {
 });
 
 const customerCookie = async (sub: string) => `bp_customer=${await jwks.signCustomerToken({ sub })}; bp_csrf=t`;
-const staffCookie = async (perms: string[]) => `bp_staff=${await jwks.signStaffToken({ role: 'owner', perms })}; bp_csrf=t`;
-const withCsrf = <T extends request.Test>(call: T, csrf = true): T => (csrf ? (call.set('Origin', ORIGIN).set('X-CSRF-Token', 't') as T) : call);
+const staffCookie = async (perms: string[]) =>
+  `bp_staff=${await jwks.signStaffToken({ role: 'owner', perms })}; bp_csrf=t`;
+const withCsrf = <T extends request.Test>(call: T, csrf = true): T =>
+  csrf ? (call.set('Origin', ORIGIN).set('X-CSRF-Token', 't') as T) : call;
 
 async function events(type: string): Promise<Record<string, unknown>[]> {
-  const [rows] = await db.pool.query<RowDataPacket[]>('SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at', [type]);
+  const [rows] = await db.pool.query<RowDataPacket[]>(
+    'SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at',
+    [type],
+  );
   return rows.map((row) => {
     const payload = typeof row['payload'] === 'string' ? JSON.parse(row['payload']) : row['payload'];
     return (payload as { data: Record<string, unknown> }).data;
@@ -131,33 +153,68 @@ async function count(table: string): Promise<number> {
 }
 
 const exportData = async (sub = ANA, csrf = true) =>
-  withCsrf(request(app).post('/api/v1/me/data-export').set('Cookie', await customerCookie(sub)), csrf);
+  withCsrf(
+    request(app)
+      .post('/api/v1/me/data-export')
+      .set('Cookie', await customerCookie(sub)),
+    csrf,
+  );
 const erasure = async (userId: string, scope = 'customers.erase') =>
   request(app)
     .post('/internal/erasure-requests')
     .set('Authorization', `Bearer ${await jwks.signServiceToken({ sub: 'identity', scope })}`)
     .send({ user_id: userId });
 const list = async (query = '', perms = ['customers.privacy']) =>
-  request(app).get(`/api/v1/data-requests${query}`).set('Cookie', await staffCookie(perms));
+  request(app)
+    .get(`/api/v1/data-requests${query}`)
+    .set('Cookie', await staffCookie(perms));
 const patch = async (id: string, body: object, perms = ['customers.privacy'], csrf = true) =>
-  withCsrf(request(app).patch(`/api/v1/data-requests/${id}`).set('Cookie', await staffCookie(perms)), csrf).send(body);
+  withCsrf(
+    request(app)
+      .patch(`/api/v1/data-requests/${id}`)
+      .set('Cookie', await staffCookie(perms)),
+    csrf,
+  ).send(body);
 
 describe('POST /api/v1/me/data-export', () => {
   it('opens an access request due in 30 days, stores a zip of the data and mails a link through customer.export_ready', async () => {
     const res = await exportData();
     expect(res.status).toBe(202);
-    expect(res.body).toMatchObject({ kind: 'access', status: 'processing', customer_name: 'Ana Pérez', resolved_at: null });
+    expect(res.body).toMatchObject({
+      kind: 'access',
+      status: 'processing',
+      customer_name: 'Ana Pérez',
+      resolved_at: null,
+    });
     expect(res.body.due_at).toBe('2027-01-13T12:00:00.000Z');
     expectMatchesOpenApi(res, 'customers', 'postMeDataExport');
     const [ready] = await events('customer.export_ready');
-    expect(ready).toMatchObject({ customer_id: ANA, email: 'ana@example.com', locale: 'gl', expires_at: '2026-12-15T12:00:00.000Z' });
-    expect(String(ready?.['export_url'])).toMatch(/^https:\/\/bp\.localhost\/api\/v1\/data-exports\/[A-Za-z0-9_-]{43}$/);
+    expect(ready).toMatchObject({
+      customer_id: ANA,
+      email: 'ana@example.com',
+      locale: 'gl',
+      expires_at: '2026-12-15T12:00:00.000Z',
+    });
+    expect(String(ready?.['export_url'])).toMatch(
+      /^https:\/\/bp\.localhost\/api\/v1\/data-exports\/[A-Za-z0-9_-]{43}$/,
+    );
     const [key] = [...files.keys()];
     const unzipped = unzipSync(files.get(key as string) as Uint8Array);
-    expect(Object.keys(unzipped).sort()).toEqual(['consentimientos.json', 'habituales.json', 'pedidos.json', 'perfil.json', 'preferencias.json']);
-    expect(JSON.parse(strFromU8(unzipped['perfil.json'] as Uint8Array))).toMatchObject({ email: 'ana@example.com', phone: '+34986123456' });
+    expect(Object.keys(unzipped).sort()).toEqual([
+      'consentimientos.json',
+      'habituales.json',
+      'pedidos.json',
+      'perfil.json',
+      'preferencias.json',
+    ]);
+    expect(JSON.parse(strFromU8(unzipped['perfil.json'] as Uint8Array))).toMatchObject({
+      email: 'ana@example.com',
+      phone: '+34986123456',
+    });
     expect(JSON.parse(strFromU8(unzipped['pedidos.json'] as Uint8Array))).toHaveLength(1);
-    expect(JSON.parse(strFromU8(unzipped['habituales.json'] as Uint8Array))).toEqual([{ variant_id: 'v-1', name: 'Pulpo', qty: 2 }]);
+    expect(JSON.parse(strFromU8(unzipped['habituales.json'] as Uint8Array))).toEqual([
+      { variant_id: 'v-1', name: 'Pulpo', qty: 2 },
+    ]);
     expect(JSON.parse(strFromU8(unzipped['preferencias.json'] as Uint8Array))).toMatchObject({ language: 'gl' });
     expect(JSON.parse(strFromU8(unzipped['consentimientos.json'] as Uint8Array))).toHaveLength(1);
   });
@@ -183,8 +240,16 @@ describe('POST /api/v1/me/data-export', () => {
   it('answers 401 for an account identity does not know, 403 without the CSRF pair and 401 for a staff token', async () => {
     expect((await exportData(LUIS)).status).toBe(401);
     expect((await exportData(ANA, false)).status).toBe(403);
-    expect((await withCsrf(request(app).post('/api/v1/me/data-export').set('Cookie', await staffCookie(['customers.privacy'])))).status).toBe(401);
-    expect((await withCsrf(request(app).post('/api/v1/me/data-export'))).status).toBe(401);
+    expect(
+      (
+        await withCsrf(
+          request(app)
+            .post('/api/v1/me/data-export')
+            .set('Cookie', await staffCookie(['customers.privacy'])),
+        )
+      ).status,
+    ).toBe(401);
+    expect((await withCsrf(request(app).post('/api/v1/me/data-export'))).status).toBe(403);
   });
 });
 
@@ -197,11 +262,14 @@ describe('GET /api/v1/data-exports/{token}', () => {
 
   it('gives the zip once, closes the request and removes the file', async () => {
     const token = await link();
-    const res = await request(app).get(`/api/v1/data-exports/${token}`).buffer(true).parse((r, done) => {
-      const chunks: Buffer[] = [];
-      r.on('data', (chunk: Buffer) => chunks.push(chunk));
-      r.on('end', () => done(null, Buffer.concat(chunks)));
-    });
+    const res = await request(app)
+      .get(`/api/v1/data-exports/${token}`)
+      .buffer(true)
+      .parse((r, done) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (chunk: Buffer) => chunks.push(chunk));
+        r.on('end', () => done(null, Buffer.concat(chunks)));
+      });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('application/zip');
     expect(res.headers['content-disposition']).toContain('attachment');
@@ -237,10 +305,19 @@ describe('POST /internal/erasure-requests', () => {
     expect(res.body.due_at).toBe('2027-01-13T12:00:00.000Z');
     expectMatchesOpenApi(res, 'customers', 'postInternalErasureRequests');
     expect(await events('customer.erasure_requested')).toEqual([
-      { customer_id: ANA, request_id: res.body.id, due_at: '2027-01-13T12:00:00.000Z', order_ids: ['order-1', 'order-2'] },
+      {
+        customer_id: ANA,
+        request_id: res.body.id,
+        due_at: '2027-01-13T12:00:00.000Z',
+        order_ids: ['order-1', 'order-2'],
+      },
     ]);
-    const [rows] = await db.pool.query<RowDataPacket[]>('SELECT name, phone_hash, phone_last3, email, user_id, orders_count FROM customers');
-    expect(rows).toEqual([{ name: null, phone_hash: null, phone_last3: null, email: null, user_id: null, orders_count: 1 }]);
+    const [rows] = await db.pool.query<RowDataPacket[]>(
+      'SELECT name, phone_hash, phone_last3, email, user_id, orders_count FROM customers',
+    );
+    expect(rows).toEqual([
+      { name: null, phone_hash: null, phone_last3: null, email: null, user_id: null, orders_count: 1 },
+    ]);
     expect(await count('customer_items')).toBe(0);
     expect(await count('customer_preferences')).toBe(0);
     expect(await count('consents')).toBe(0);
@@ -273,9 +350,23 @@ describe('POST /internal/erasure-requests', () => {
   });
 
   it('refuses a bad body, a token without customers.erase and a staff cookie', async () => {
-    expect((await request(app).post('/internal/erasure-requests').set('Authorization', `Bearer ${await jwks.signServiceToken({ sub: 'identity', scope: 'customers.erase' })}`).send({})).status).toBe(400);
+    expect(
+      (
+        await request(app)
+          .post('/internal/erasure-requests')
+          .set('Authorization', `Bearer ${await jwks.signServiceToken({ sub: 'identity', scope: 'customers.erase' })}`)
+          .send({})
+      ).status,
+    ).toBe(400);
     expect((await erasure(ANA, 'orders.history')).status).toBe(403);
-    expect((await request(app).post('/internal/erasure-requests').set('Cookie', await staffCookie(['customers.privacy'])).send({ user_id: ANA })).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .post('/internal/erasure-requests')
+          .set('Cookie', await staffCookie(['customers.privacy']))
+          .send({ user_id: ANA })
+      ).status,
+    ).toBe(401);
     expect(await events('customer.erasure_requested')).toEqual([]);
   });
 
@@ -288,7 +379,8 @@ describe('POST /internal/erasure-requests', () => {
 });
 
 describe('the answers of the services', () => {
-  const reply = (requestId: string, name: string) => withTransaction(db.pool, (tx) => service().recordReply(tx, requestId, name));
+  const reply = (requestId: string, name: string) =>
+    withTransaction(db.pool, (tx) => service().recordReply(tx, requestId, name));
 
   it('closes the erasure when ordering and payments have answered, once', async () => {
     const id = (await erasure(ANA)).body.id as string;
@@ -299,7 +391,9 @@ describe('the answers of the services', () => {
     const done = (await list('?status=done')).body.requests as { id: string; resolved_at: string | null }[];
     expect(done.map((item) => item.id)).toEqual([id]);
     expect(done[0]?.resolved_at).not.toBeNull();
-    expect(await events('audit.entry')).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'customers.erasure_done' })]));
+    expect(await events('audit.entry')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ action: 'customers.erasure_done' })]),
+    );
     await reply(id, 'payments');
     expect(await count('erasure_replies')).toBe(2);
   });
@@ -339,7 +433,13 @@ describe('GET /api/v1/data-requests', () => {
   it('is for customers.privacy only and never for a customer', async () => {
     expect((await list('', ['customers.view'])).status).toBe(403);
     expect((await request(app).get('/api/v1/data-requests')).status).toBe(401);
-    expect((await request(app).get('/api/v1/data-requests').set('Cookie', await customerCookie(ANA))).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .get('/api/v1/data-requests')
+          .set('Cookie', await customerCookie(ANA))
+      ).status,
+    ).toBe(401);
   });
 });
 
@@ -356,14 +456,21 @@ describe('PATCH /api/v1/data-requests/{id}', () => {
     expect(res.body.resolved_at).not.toBeNull();
     expectMatchesOpenApi(res, 'customers', 'patchDataRequestsById');
     expect(await events('audit.entry')).toEqual([
-      expect.objectContaining({ action: 'customers.data_request_resolved', entity: 'data_request', entity_id: id, data: { kind: 'access', from: 'processing', to: 'done' } }),
+      expect.objectContaining({
+        action: 'customers.data_request_resolved',
+        entity: 'data_request',
+        entity_id: id,
+        data: { kind: 'access', from: 'processing', to: 'done' },
+      }),
     ]);
   });
 
   it('rejects an erasure that waits for an order', async () => {
     orders[ANA] = [order('order-1', 'ready')];
     const id = ((await erasure(ANA)).body as { id: string }).id;
-    expect((await patch(id, { status: 'rejected', note: 'Pedido abierto' })).body).toMatchObject({ status: 'rejected' });
+    expect((await patch(id, { status: 'rejected', note: 'Pedido abierto' })).body).toMatchObject({
+      status: 'rejected',
+    });
     expect(await events('customer.erasure_requested')).toEqual([]);
   });
 

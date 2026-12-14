@@ -11,7 +11,16 @@ import { createLogger } from '@barpraza/service-kit';
 import { buildApp } from '../src/app.js';
 import { createConsentsService } from '../src/application/consents.service.js';
 import { createPreferencesService } from '../src/application/preferences.service.js';
-import { asStaff, broker, noRequests, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
+import {
+  asStaff,
+  broker,
+  noRequests,
+  orderCreated,
+  startIdentity,
+  testApp,
+  testService,
+  type Identity,
+} from './helpers.js';
 
 const LIST = '/api/v1/customers';
 const USER = '33333333-3333-4333-8333-333333333333';

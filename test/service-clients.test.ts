@@ -22,7 +22,7 @@ let server: Server;
 let url: string;
 let fake: FakeS3;
 const calls: { path: string; authorization: string | undefined }[] = [];
-let ordersStatus = 200;
+const ordersStatus = 200;
 let ordersBody: unknown = { orders: [ORDER] };
 
 beforeAll(async () => {
@@ -53,7 +53,10 @@ describe('the orders reader', () => {
 
   it('asks ordering with a customers.orders token and answers the orders', async () => {
     expect(await reader().ordersOf('u-1')).toEqual([ORDER]);
-    expect(calls.at(-1)).toEqual({ path: '/internal/customers/u-1/orders', authorization: 'Bearer token-for-customers.orders' });
+    expect(calls.at(-1)).toEqual({
+      path: '/internal/customers/u-1/orders',
+      authorization: 'Bearer token-for-customers.orders',
+    });
   });
 
   it('fails on a refusal, on a server error, on a body that is not orders and on an id that is not plain', async () => {
@@ -82,7 +85,8 @@ describe('the profile reader', () => {
 });
 
 describe('the S3 store', () => {
-  const store = () => createS3Store({ endpoint: fake.url, bucket: 'bp-exports', accessKeyId: 'k', secretAccessKey: 's' });
+  const store = () =>
+    createS3Store({ endpoint: fake.url, bucket: 'bp-exports', accessKeyId: 'k', secretAccessKey: 's' });
 
   it('puts, gets and removes a file', async () => {
     await store().put('exports/a.zip', new Uint8Array([1, 2, 3]));

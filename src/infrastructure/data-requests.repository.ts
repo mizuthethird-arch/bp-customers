@@ -32,11 +32,28 @@ const toRequest = (row: RowDataPacket): StoredRequest => ({
 });
 
 /** What a request shows outside the service: no user id. */
-export const publicView = ({ user_id: _user, ...request }: StoredRequest): DataRequest => request;
+export const publicView = (request: StoredRequest): DataRequest => ({
+  id: request.id,
+  kind: request.kind,
+  status: request.status,
+  customer_name: request.customer_name,
+  requested_at: request.requested_at,
+  due_at: request.due_at,
+  resolved_at: request.resolved_at,
+  note: request.note,
+});
 
 export async function insertRequest(
   db: Db,
-  request: { id: string; venueId: string; userId: string; kind: DataRequestKind; status: DataRequestStatus; name: string | null; dueAt: Date },
+  request: {
+    id: string;
+    venueId: string;
+    userId: string;
+    kind: DataRequestKind;
+    status: DataRequestStatus;
+    name: string | null;
+    dueAt: Date;
+  },
 ): Promise<void> {
   await db.query(
     'INSERT INTO data_requests (id, venue_id, user_id, kind, status, customer_name, due_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -61,7 +78,12 @@ export async function listRequests(db: Db, venueId: string, status?: DataRequest
 }
 
 /** The request of this kind the customer still has open, newest first. */
-export async function findOpenRequest(db: Db, venueId: string, userId: string, kind: DataRequestKind): Promise<StoredRequest | null> {
+export async function findOpenRequest(
+  db: Db,
+  venueId: string,
+  userId: string,
+  kind: DataRequestKind,
+): Promise<StoredRequest | null> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT * FROM data_requests WHERE venue_id = ? AND user_id = ? AND kind = ?
         AND status IN ('pending', 'waiting', 'processing') ORDER BY requested_at DESC LIMIT 1 FOR UPDATE`,
@@ -97,11 +119,16 @@ export async function addReply(db: Db, requestId: string, service: string): Prom
 }
 
 export async function repliedServices(db: Db, requestId: string): Promise<string[]> {
-  const [rows] = await db.query<RowDataPacket[]>('SELECT service FROM erasure_replies WHERE request_id = ?', [requestId]);
+  const [rows] = await db.query<RowDataPacket[]>('SELECT service FROM erasure_replies WHERE request_id = ?', [
+    requestId,
+  ]);
   return rows.map((row) => String(row['service']));
 }
 
-export async function insertExportLink(db: Db, link: { tokenHash: Buffer; requestId: string; storageKey: string; expiresAt: Date }): Promise<void> {
+export async function insertExportLink(
+  db: Db,
+  link: { tokenHash: Buffer; requestId: string; storageKey: string; expiresAt: Date },
+): Promise<void> {
   await db.query('INSERT INTO export_links (token_hash, request_id, storage_key, expires_at) VALUES (?, ?, ?, ?)', [
     link.tokenHash,
     link.requestId,
@@ -134,7 +161,11 @@ export async function expiredLinks(db: Db, at: Date): Promise<(OpenLink & { toke
     'SELECT token_hash, request_id, storage_key FROM export_links WHERE used_at IS NULL AND expires_at <= ?',
     [at],
   );
-  return rows.map((row) => ({ tokenHash: row['token_hash'] as Buffer, requestId: String(row['request_id']), storageKey: String(row['storage_key']) }));
+  return rows.map((row) => ({
+    tokenHash: row['token_hash'] as Buffer,
+    requestId: String(row['request_id']),
+    storageKey: String(row['storage_key']),
+  }));
 }
 
 /**

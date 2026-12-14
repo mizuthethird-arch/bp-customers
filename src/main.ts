@@ -77,5 +77,11 @@ listenForShutdown({
   server,
   pool,
   logger,
-  consumers: [consumer, relay, { stop: () => Promise.resolve(clearInterval(sweeper)) }, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+  consumers: [
+    consumer,
+    relay,
+    { stop: () => Promise.resolve(clearInterval(sweeper)) },
+    { stop: () => broker.close() },
+    { stop: async () => valkey.disconnect() },
+  ],
 });

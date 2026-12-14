@@ -74,7 +74,14 @@ describe('customers consumer', () => {
   });
 
   it('hands the answer of a service to the data requests', async () => {
-    await publish({ id: randomUUID(), type: 'erasure.done', occurred_at: '2026-12-14T12:00:00.000Z', producer: 'ordering', venue_id: VENUE_ID, data: { request_id: 'req-1', service: 'ordering' } } as never);
+    await publish({
+      id: randomUUID(),
+      type: 'erasure.done',
+      occurred_at: '2026-12-14T12:00:00.000Z',
+      producer: 'ordering',
+      venue_id: VENUE_ID,
+      data: { request_id: 'req-1', service: 'ordering' },
+    } as never);
     await waitFor(() => replies.length === 1);
     expect(replies[0]?.slice(1)).toEqual(['req-1', 'ordering']);
   });
