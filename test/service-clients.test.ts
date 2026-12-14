@@ -32,6 +32,7 @@ beforeAll(async () => {
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     };
     if (req.url?.startsWith('/internal/customers/u-1/orders')) return send(ordersStatus, ordersBody);
+    if (req.url === '/internal/customers/u-4/orders') return void res.writeHead(200).end('not json');
     if (req.url === '/internal/customers/u-1') return send(200, PROFILE);
     if (req.url === '/internal/customers/u-2') return send(404, { error: { code: 'not_found', message: 'nope' } });
     if (req.url === '/internal/customers/u-3') return send(403, {});
@@ -66,6 +67,7 @@ describe('the orders reader', () => {
     await expect(reader().ordersOf('u-1')).rejects.toThrow();
     ordersBody = { orders: [ORDER] };
     await expect(reader().ordersOf('../x')).rejects.toThrow('plain id');
+    await expect(reader().ordersOf('u-4')).rejects.toThrow();
   });
 });
 

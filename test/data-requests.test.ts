@@ -342,6 +342,25 @@ describe('POST /internal/erasure-requests', () => {
     expect(await events('customer.erasure_requested')).toHaveLength(1);
   });
 
+  it('opens the erasure of an account that never ordered or has no name', async () => {
+    const [guest] = await Promise.all([erasure(LUIS)]);
+    expect(guest.body).toMatchObject({ status: 'processing', customer_name: null });
+    const nameless = '66666666-6666-4666-8666-666666666666';
+    await db.pool.query(
+      'INSERT INTO customers (id, venue_id, user_id, first_order_at, last_order_at, orders_count) VALUES (?, ?, ?, NOW(3), NOW(3), 1)',
+      [randomUUID(), VENUE, nameless],
+    );
+    expect((await erasure(nameless)).body.customer_name).toBeNull();
+  });
+
+  it('starts a waiting erasure once when two sweeps run together', async () => {
+    orders[ANA] = [order('order-1', 'ready')];
+    await erasure(ANA);
+    orders[ANA] = [order('order-1', 'collected')];
+    await Promise.all([service().sweep(), service().sweep()]);
+    expect(await events('customer.erasure_requested')).toHaveLength(1);
+  });
+
   it('answers the request already open for the account', async () => {
     const first = await erasure(ANA);
     const second = await erasure(ANA);
