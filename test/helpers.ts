@@ -7,7 +7,9 @@ import type { Express } from 'express';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { buildApp } from '../src/app.js';
+import { createConsentsService } from '../src/application/consents.service.js';
 import { createCustomersService } from '../src/application/customers.service.js';
+import { createPreferencesService } from '../src/application/preferences.service.js';
 
 export const VENUE_ID = BAR_PRAZA_VENUE_ID;
 export const PEPPER = 'a-pepper-of-at-least-32-characters-long';
@@ -60,6 +62,10 @@ export function testApp(identity: Identity, pool: DbPool): Express {
     logger: createLogger('silent'),
     broker,
     customers: testService(pool),
+    preferences: createPreferencesService({ pool }),
+    consents: createConsentsService({ pool }),
+    venueId: VENUE_ID,
+    csrf: { allowedOrigins: ['https://bp.localhost'], cookieName: 'bp_csrf' },
     auth: identity.auth,
   });
 }

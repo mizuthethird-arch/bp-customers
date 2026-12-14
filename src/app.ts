@@ -1,8 +1,12 @@
 import { createService, pingBroker, pingDb, type Broker, type createAuth, type DbPool } from '@barpraza/service-kit';
 import type { Express } from 'express';
 import type { Logger } from 'pino';
+import type { ConsentsService } from './application/consents.service.js';
 import type { CustomersService } from './application/customers.service.js';
+import type { PreferencesService } from './application/preferences.service.js';
+import type { CsrfOptions } from './http/csrf.js';
 import { registerCustomerRoutes } from './http/customers.js';
+import { registerMeRoutes } from './http/me.js';
 
 export interface AppDeps {
   serviceName: string;
@@ -10,10 +14,14 @@ export interface AppDeps {
   logger: Logger;
   broker: Broker;
   customers: CustomersService;
-  auth: Pick<ReturnType<typeof createAuth>, 'requireStaff'>;
+  preferences: PreferencesService;
+  consents: ConsentsService;
+  auth: Pick<ReturnType<typeof createAuth>, 'requireStaff' | 'requireCustomer'>;
+  csrf: CsrfOptions;
+  venueId: string;
 }
 
-/** Builds bp-customers: the health routes of service-kit and the staff customer list. */
+/** Builds bp-customers: the health routes of service-kit, the staff customer list and the preferences and consents of a customer. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -22,6 +30,7 @@ export function buildApp(deps: AppDeps): Express {
     pingBroker: () => pingBroker(deps.broker),
     routes: (app) => {
       registerCustomerRoutes(app, { service: deps.customers, auth: deps.auth });
+      registerMeRoutes(app, deps);
     },
   });
 }

@@ -9,7 +9,9 @@ import {
 } from '@barpraza/service-kit';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { createConsentsService } from './application/consents.service.js';
 import { createCustomersService } from './application/customers.service.js';
+import { createPreferencesService } from './application/preferences.service.js';
 import { loadCustomersConfig } from './config.js';
 import { startCustomersConsumer } from './consumers/customers.consumer.js';
 
@@ -31,10 +33,15 @@ const app = buildApp({
   logger,
   broker,
   customers,
+  preferences: createPreferencesService({ pool }),
+  consents: createConsentsService({ pool }),
+  venueId: config.VENUE_ID,
+  csrf: { allowedOrigins: config.CSRF_ALLOWED_ORIGINS, cookieName: config.CSRF_COOKIE },
   auth: createAuth({
     jwksUrl: config.JWKS_URL,
     issuer: config.JWT_ISSUER,
     staffCookie: config.STAFF_COOKIE,
+    customerCookie: config.CUSTOMER_COOKIE,
     denylist: createSessionDenylist(valkey),
   }),
 });

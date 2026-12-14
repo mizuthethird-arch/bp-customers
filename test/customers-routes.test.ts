@@ -1,8 +1,10 @@
-import { expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase } from '@barpraza/testing';
+import { BAR_PRAZA_VENUE_ID, expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase } from '@barpraza/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger } from '@barpraza/service-kit';
 import { buildApp } from '../src/app.js';
+import { createConsentsService } from '../src/application/consents.service.js';
+import { createPreferencesService } from '../src/application/preferences.service.js';
 import { asStaff, broker, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
 
 const LIST = '/api/v1/customers';
@@ -175,6 +177,10 @@ describe('health and failures', () => {
       logger: createLogger('silent'),
       broker,
       customers: service,
+      preferences: createPreferencesService({ pool: db.pool }),
+      consents: createConsentsService({ pool: db.pool }),
+      venueId: BAR_PRAZA_VENUE_ID,
+      csrf: { allowedOrigins: [], cookieName: 'bp_csrf' },
       auth: identity.auth,
     });
     expect((await asStaff(broken, LIST, viewer)).status).toBe(500);
