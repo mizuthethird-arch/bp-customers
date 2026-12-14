@@ -1,16 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { createBroker, createLogger, type Broker, type Consumer } from '@barpraza/service-kit';
 import { startMysql, startRabbit, type MysqlHandle, type RabbitHandle, type TestDatabase } from '@barpraza/testing';
 import type { RowDataPacket } from 'mysql2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CUSTOMERS_BINDINGS, CUSTOMERS_QUEUE, startCustomersConsumer } from '../src/consumers/customers.consumer.js';
-import { orderCreated, testService } from './helpers.js';
+import { orderCreated, testService, VENUE_ID } from './helpers.js';
 
 let mysql: MysqlHandle;
 let rabbit: RabbitHandle;
 let db: TestDatabase;
 let broker: Broker;
 let consumer: Consumer;
+const replies: unknown[][] = [];
 const logs: string[] = [];
 
 async function publish(event: { id: string; type: string }): Promise<void> {
@@ -53,6 +55,7 @@ beforeAll(async () => {
     pool: db.pool,
     logger: createLogger('info', sink),
     customers: testService(db.pool),
+    dataRequests: { recordReply: (...args) => replies.push(args) as unknown as Promise<void> },
   });
 });
 
@@ -65,9 +68,15 @@ afterAll(async () => {
 });
 
 describe('customers consumer', () => {
-  it('listens on customers.events for order.created only', () => {
+  it('listens on customers.events for order.created and erasure.done', () => {
     expect(CUSTOMERS_QUEUE).toBe('customers.events');
-    expect(CUSTOMERS_BINDINGS).toEqual(['order.created']);
+    expect(CUSTOMERS_BINDINGS).toEqual(['order.created', 'erasure.done']);
+  });
+
+  it('hands the answer of a service to the data requests', async () => {
+    await publish({ id: randomUUID(), type: 'erasure.done', occurred_at: '2026-12-14T12:00:00.000Z', producer: 'ordering', venue_id: VENUE_ID, data: { request_id: 'req-1', service: 'ordering' } } as never);
+    await waitFor(() => replies.length === 1);
+    expect(replies[0]?.slice(1)).toEqual(['req-1', 'ordering']);
   });
 
   it('records an order once even when the same message arrives twice', async () => {

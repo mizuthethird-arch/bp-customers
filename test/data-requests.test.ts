@@ -12,7 +12,7 @@ import {
 import { unzipSync, strFromU8 } from 'fflate';
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createConsentsService } from '../src/application/consents.service.js';
 import { createCustomersService } from '../src/application/customers.service.js';
@@ -288,8 +288,7 @@ describe('POST /internal/erasure-requests', () => {
 });
 
 describe('the answers of the services', () => {
-  const reply = (requestId: string, service: string) => withTransaction(db.pool, (tx) => service_().recordReply(tx, requestId, service));
-  const service_ = service;
+  const reply = (requestId: string, name: string) => withTransaction(db.pool, (tx) => service().recordReply(tx, requestId, name));
 
   it('closes the erasure when ordering and payments have answered, once', async () => {
     const id = (await erasure(ANA)).body.id as string;
@@ -413,6 +412,5 @@ describe('the sweep of export links', () => {
     await service().sweep();
     expect(files.size).toBe(0);
     expect((await list('?status=done')).body.requests[0].note).toBe('link_expired');
-    vi.useRealTimers();
   });
 });

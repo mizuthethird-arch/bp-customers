@@ -11,7 +11,7 @@ import { createLogger } from '@barpraza/service-kit';
 import { buildApp } from '../src/app.js';
 import { createConsentsService } from '../src/application/consents.service.js';
 import { createPreferencesService } from '../src/application/preferences.service.js';
-import { asStaff, broker, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
+import { asStaff, broker, noRequests, orderCreated, startIdentity, testApp, testService, type Identity } from './helpers.js';
 
 const LIST = '/api/v1/customers';
 const USER = '33333333-3333-4333-8333-333333333333';
@@ -183,6 +183,7 @@ describe('health and failures', () => {
       logger: createLogger('silent'),
       broker,
       customers: service,
+      dataRequests: { ...noRequests },
       preferences: createPreferencesService({ pool: db.pool }),
       consents: createConsentsService({ pool: db.pool }),
       venueId: BAR_PRAZA_VENUE_ID,

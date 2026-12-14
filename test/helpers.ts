@@ -50,6 +50,16 @@ export async function startIdentity() {
 
 export type Identity = Awaited<ReturnType<typeof startIdentity>>;
 
+export const noRequests = {
+  requestExport: () => Promise.reject(new Error('not used')),
+  openErasure: () => Promise.reject(new Error('not used')),
+  list: () => Promise.resolve([]),
+  resolve: () => Promise.reject(new Error('not used')),
+  recordReply: () => Promise.resolve(),
+  download: () => Promise.resolve(null),
+  sweep: () => Promise.resolve(),
+};
+
 export function testService(pool: DbPool) {
   return createCustomersService({ pool, venueId: VENUE_ID, pepper: PEPPER });
 }
@@ -62,6 +72,7 @@ export function testApp(identity: Identity, pool: DbPool): Express {
     logger: createLogger('silent'),
     broker,
     customers: testService(pool),
+    dataRequests: noRequests,
     preferences: createPreferencesService({ pool }),
     consents: createConsentsService({ pool }),
     venueId: VENUE_ID,

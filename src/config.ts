@@ -17,6 +17,15 @@ export function loadCustomersConfig(source: EnvSource = process.env) {
         .min(1)
         .transform((value) => value.split(',').map((origin) => origin.trim())),
       CUSTOMER_PHONE_PEPPER: z.string().min(32),
+      IDENTITY_URL: z.url(),
+      ORDERING_URL: z.url(),
+      SERVICE_CLIENT_SECRET: z.string().min(1),
+      PUBLIC_URL: z.url(),
+      S3_ENDPOINT: z.url(),
+      S3_BUCKET: z.string().min(1),
+      S3_ACCESS_KEY_ID: z.string().min(1),
+      S3_SECRET_ACCESS_KEY: z.string().min(1),
+      SWEEP_MS: z.coerce.number().int().min(1000).default(30_000),
     },
     source,
   );
