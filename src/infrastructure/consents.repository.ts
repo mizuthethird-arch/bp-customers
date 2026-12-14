@@ -55,6 +55,9 @@ export async function latestConsents(db: Db, venueId: string, userId: string): P
 
 /** The id of the customers row of this account, or null when it never ordered. */
 export async function customerIdOf(db: Db, venueId: string, userId: string): Promise<string | null> {
-  const [rows] = await db.query<RowDataPacket[]>('SELECT id FROM customers WHERE venue_id = ? AND user_id = ?', [venueId, userId]);
+  const [rows] = await db.query<RowDataPacket[]>('SELECT id FROM customers WHERE venue_id = ? AND user_id = ?', [
+    venueId,
+    userId,
+  ]);
   return rows[0] === undefined ? null : String(rows[0]['id']);
 }

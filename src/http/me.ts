@@ -71,7 +71,13 @@ export function registerMeRoutes(app: Express, deps: MeDeps): void {
 
   app.patch('/api/v1/me/preferences', ...write, async (req: Request, res: Response) => {
     const parsed = preferencesInput.safeParse(req.body);
-    if (!parsed.success) return refuse(res, 400, 'validation_error', 'Send at least one of notify_ready, preferred_payment, language and allergen_filter with valid values.');
+    if (!parsed.success)
+      return refuse(
+        res,
+        400,
+        'validation_error',
+        'Send at least one of notify_ready, preferred_payment, language and allergen_filter with valid values.',
+      );
     res.json(await deps.preferences.change(deps.venueId, userOf(res), parsed.data));
   });
 
@@ -81,9 +87,16 @@ export function registerMeRoutes(app: Express, deps: MeDeps): void {
 
   app.post('/api/v1/me/consents', ...write, async (req: Request, res: Response) => {
     const parsed = consentInput.safeParse(req.body);
-    if (!parsed.success) return refuse(res, 400, 'validation_error', 'kind, granted, policy_version and source are required.');
+    if (!parsed.success)
+      return refuse(res, 400, 'validation_error', 'kind, granted, policy_version and source are required.');
     const saved = await deps.consents.record(deps.venueId, userOf(res), parsed.data);
-    if (saved === null) return refuse(res, 409, 'use_account_delete', 'The privacy consent cannot be withdrawn on its own. Delete the account with DELETE /me.');
+    if (saved === null)
+      return refuse(
+        res,
+        409,
+        'use_account_delete',
+        'The privacy consent cannot be withdrawn on its own. Delete the account with DELETE /me.',
+      );
     res.status(201).json(saved);
   });
 }

@@ -66,7 +66,10 @@ async function send(method: 'get' | 'patch' | 'post', path: string, cookie: stri
 }
 
 async function events(type: string): Promise<Record<string, unknown>[]> {
-  const [rows] = await db.pool.query<RowDataPacket[]>('SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at', [type]);
+  const [rows] = await db.pool.query<RowDataPacket[]>(
+    'SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at',
+    [type],
+  );
   return rows.map((row) => {
     const payload = typeof row['payload'] === 'string' ? JSON.parse(row['payload']) : row['payload'];
     return (payload as { data: Record<string, unknown> }).data;
@@ -85,13 +88,21 @@ describe('GET and PATCH /api/v1/me/preferences', () => {
   it('answers the defaults to a customer who never saved any', async () => {
     const res = await send('get', '/me/preferences', await customerCookie(ANA));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ notify_ready: true, preferred_payment: 'at_pickup', language: 'es', allergen_filter: [] });
+    expect(res.body).toEqual({
+      notify_ready: true,
+      preferred_payment: 'at_pickup',
+      language: 'es',
+      allergen_filter: [],
+    });
     expectMatchesOpenApi(res, 'customers', 'getMePreferences');
   });
 
   it('changes only the fields sent and keeps them', async () => {
     const cookie = await customerCookie(ANA);
-    const first = await send('patch', '/me/preferences', cookie, { language: 'gl', allergen_filter: ['gluten', 'molluscs'] });
+    const first = await send('patch', '/me/preferences', cookie, {
+      language: 'gl',
+      allergen_filter: ['gluten', 'molluscs'],
+    });
     expect(first.status).toBe(200);
     expectMatchesOpenApi(first, 'customers', 'patchMePreferences');
     const second = await send('patch', '/me/preferences', cookie, { notify_ready: false });
@@ -126,7 +137,9 @@ describe('GET and PATCH /api/v1/me/preferences', () => {
   });
 
   it('refuses a write without the CSRF pair, a staff token and no session', async () => {
-    expect((await send('patch', '/me/preferences', await customerCookie(ANA), { language: 'gl' }, false)).status).toBe(403);
+    expect((await send('patch', '/me/preferences', await customerCookie(ANA), { language: 'gl' }, false)).status).toBe(
+      403,
+    );
     const staff = `bp_customer=${await jwks.signStaffToken({ role: 'owner', perms: ['customers.view'] })}; bp_csrf=t`;
     expect((await send('get', '/me/preferences', staff)).status).toBe(401);
     expect((await send('patch', '/me/preferences', staff, { language: 'gl' })).status).toBe(401);
@@ -165,7 +178,9 @@ describe('POST and GET /api/v1/me/consents', () => {
     const list = await send('get', '/me/consents', cookie);
     expect(list.status).toBe(200);
     expectMatchesOpenApi(list, 'customers', 'getMeConsents');
-    const byKind = Object.fromEntries((list.body.consents as { kind: string; granted: boolean }[]).map((c) => [c.kind, c.granted]));
+    const byKind = Object.fromEntries(
+      (list.body.consents as { kind: string; granted: boolean }[]).map((c) => [c.kind, c.granted]),
+    );
     expect(byKind).toEqual({ privacy: true, marketing: false });
   });
 
@@ -200,7 +215,9 @@ describe('POST and GET /api/v1/me/consents', () => {
   });
 
   it('refuses a write without the CSRF pair, a staff token and no session', async () => {
-    expect((await send('post', '/me/consents', await customerCookie(ANA), consent('push', true), false)).status).toBe(403);
+    expect((await send('post', '/me/consents', await customerCookie(ANA), consent('push', true), false)).status).toBe(
+      403,
+    );
     const staff = `bp_customer=${await jwks.signStaffToken({ role: 'owner', perms: ['customers.view'] })}; bp_csrf=t`;
     expect((await send('post', '/me/consents', staff, consent('push', true))).status).toBe(401);
     expect((await send('get', '/me/consents', null)).status).toBe(401);

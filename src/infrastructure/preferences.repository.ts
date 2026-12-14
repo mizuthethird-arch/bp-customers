@@ -15,7 +15,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   allergen_filter: [],
 };
 
-export async function readPreferences(db: Db, venueId: string, userId: string, lock = false): Promise<Preferences | null> {
+export async function readPreferences(
+  db: Db,
+  venueId: string,
+  userId: string,
+  lock = false,
+): Promise<Preferences | null> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT notify_ready, preferred_payment, language, allergen_filter FROM customer_preferences
       WHERE venue_id = ? AND user_id = ?${lock ? ' FOR UPDATE' : ''}`,
