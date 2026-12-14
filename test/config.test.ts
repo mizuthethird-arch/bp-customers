@@ -21,6 +21,9 @@ describe('loadCustomersConfig', () => {
     const config = loadCustomersConfig(base);
     expect(config.CUSTOMER_PHONE_PEPPER).toHaveLength(39);
     expect(config.STAFF_COOKIE).toBe('__Host-bp_s_at');
+    expect(config.CUSTOMER_COOKIE).toBe('__Host-bp_c_at');
+    expect(config.CSRF_COOKIE).toBe('__Host-bp_csrf');
+    expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://admin.localhost']);
   });
 
   it('refuses a missing or short phone pepper', () => {
