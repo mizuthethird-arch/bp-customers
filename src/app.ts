@@ -3,9 +3,11 @@ import type { Express } from 'express';
 import type { Logger } from 'pino';
 import type { ConsentsService } from './application/consents.service.js';
 import type { CustomersService } from './application/customers.service.js';
+import type { DataRequestsService } from './application/data-requests.service.js';
 import type { PreferencesService } from './application/preferences.service.js';
 import type { CsrfOptions } from './http/csrf.js';
 import { registerCustomerRoutes } from './http/customers.js';
+import { registerDataRequestRoutes } from './http/data-requests.js';
 import { registerMeRoutes } from './http/me.js';
 
 export interface AppDeps {
@@ -14,9 +16,10 @@ export interface AppDeps {
   logger: Logger;
   broker: Broker;
   customers: CustomersService;
+  dataRequests: DataRequestsService;
   preferences: PreferencesService;
   consents: ConsentsService;
-  auth: Pick<ReturnType<typeof createAuth>, 'requireStaff' | 'requireCustomer'>;
+  auth: Pick<ReturnType<typeof createAuth>, 'requireStaff' | 'requireCustomer' | 'requireService'>;
   csrf: CsrfOptions;
   venueId: string;
 }
@@ -31,6 +34,7 @@ export function buildApp(deps: AppDeps): Express {
     routes: (app) => {
       registerCustomerRoutes(app, { service: deps.customers, auth: deps.auth });
       registerMeRoutes(app, deps);
+      registerDataRequestRoutes(app, { requests: deps.dataRequests, auth: deps.auth, csrf: deps.csrf });
     },
   });
 }

@@ -14,6 +14,14 @@ const base = {
   JWT_ISSUER: 'https://identity.barpraza.test',
   CSRF_ALLOWED_ORIGINS: 'https://bp.localhost, https://admin.localhost',
   CUSTOMER_PHONE_PEPPER: 'a-pepper-of-at-least-32-characters-long',
+  IDENTITY_URL: 'http://identity:3000',
+  ORDERING_URL: 'http://ordering:3000',
+  SERVICE_CLIENT_SECRET: 'secret',
+  PUBLIC_URL: 'https://bp.localhost',
+  S3_ENDPOINT: 'http://seaweedfs:8333',
+  S3_BUCKET: 'bp-exports',
+  S3_ACCESS_KEY_ID: 'bp-customers',
+  S3_SECRET_ACCESS_KEY: 'bp-customers-dev-only',
 };
 
 describe('loadCustomersConfig', () => {
@@ -22,6 +30,8 @@ describe('loadCustomersConfig', () => {
     expect(config.CUSTOMER_PHONE_PEPPER).toHaveLength(39);
     expect(config.STAFF_COOKIE).toBe('__Host-bp_s_at');
     expect(config.CUSTOMER_COOKIE).toBe('__Host-bp_c_at');
+    expect(config.SWEEP_MS).toBe(30_000);
+    expect(config.S3_BUCKET).toBe('bp-exports');
     expect(config.CSRF_COOKIE).toBe('__Host-bp_csrf');
     expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://admin.localhost']);
   });
