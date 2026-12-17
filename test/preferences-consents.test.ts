@@ -37,7 +37,7 @@ beforeAll(async () => {
     broker,
     customers: createCustomersService({ pool: db.pool, venueId: BAR_PRAZA_VENUE_ID, pepper: 'p'.repeat(32) }),
     preferences: createPreferencesService({ pool: db.pool }),
-    consents: createConsentsService({ pool: db.pool }),
+    consents: createConsentsService({ pool: db.pool, policyVersion: '2026-12' }),
     auth: createAuth({ jwksUrl: `${jwks.url}/jwks`, issuer: jwks.issuer }),
     csrf: { allowedOrigins: [ORIGIN], cookieName: 'bp_csrf' },
     venueId: BAR_PRAZA_VENUE_ID,
@@ -155,6 +155,17 @@ describe('POST and GET /api/v1/me/consents', () => {
     expect(new Date(res.body.created_at).getTime()).toBeGreaterThan(0);
     expectMatchesOpenApi(res, 'customers', 'postMeConsents');
     expect(await events('consent.changed')).toEqual([{ customer_id: null, kind: 'marketing', granted: true }]);
+  });
+
+  it('stores the policy version the service publishes, not the one the browser sends', async () => {
+    const res = await send(
+      'post',
+      '/me/consents',
+      await customerCookie(ANA),
+      consent('privacy', true, { policy_version: '2020-01' }),
+    );
+    expect(res.status).toBe(201);
+    expect(res.body.policy_version).toBe('2026-12');
   });
 
   it('names the customer when the account has ordered', async () => {

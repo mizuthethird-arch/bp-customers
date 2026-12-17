@@ -65,7 +65,7 @@ const app = buildApp({
   customers,
   dataRequests,
   preferences: createPreferencesService({ pool }),
-  consents: createConsentsService({ pool }),
+  consents: createConsentsService({ pool, policyVersion: config.POLICY_VERSION }),
   venueId: config.VENUE_ID,
   csrf: { allowedOrigins: config.CSRF_ALLOWED_ORIGINS, cookieName: config.CSRF_COOKIE },
   auth,

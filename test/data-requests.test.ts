@@ -81,7 +81,7 @@ beforeAll(async () => {
     customers: createCustomersService({ pool: db.pool, venueId: VENUE, pepper: 'p'.repeat(32) }),
     dataRequests: service(),
     preferences: createPreferencesService({ pool: db.pool }),
-    consents: createConsentsService({ pool: db.pool }),
+    consents: createConsentsService({ pool: db.pool, policyVersion: '2026-12' }),
     auth: createAuth({ jwksUrl: `${jwks.url}/jwks`, issuer: jwks.issuer }),
     csrf: { allowedOrigins: [ORIGIN], cookieName: 'bp_csrf' },
     venueId: VENUE,

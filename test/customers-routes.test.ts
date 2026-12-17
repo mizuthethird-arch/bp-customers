@@ -194,7 +194,7 @@ describe('health and failures', () => {
       customers: service,
       dataRequests: { ...noRequests },
       preferences: createPreferencesService({ pool: db.pool }),
-      consents: createConsentsService({ pool: db.pool }),
+      consents: createConsentsService({ pool: db.pool, policyVersion: '2026-12' }),
       venueId: BAR_PRAZA_VENUE_ID,
       csrf: { allowedOrigins: [], cookieName: 'bp_csrf' },
       auth: identity.auth,

@@ -28,7 +28,7 @@ beforeAll(async () => {
     customers: testService(pool),
     dataRequests: noRequests,
     preferences: createPreferencesService({ pool }),
-    consents: createConsentsService({ pool }),
+    consents: createConsentsService({ pool, policyVersion: '2026-12' }),
     venueId: VENUE_ID,
     csrf: { allowedOrigins: ['https://bp.localhost'], cookieName: 'bp_csrf' },
     auth,
