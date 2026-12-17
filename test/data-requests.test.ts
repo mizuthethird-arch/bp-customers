@@ -237,7 +237,7 @@ describe('POST /api/v1/me/data-export', () => {
     expect(await count('data_requests')).toBe(1);
   });
 
-  it('answers 401 for an account identity does not know, 403 without the CSRF pair and 401 for a staff token', async () => {
+  it('answers 401 for an account identity does not know, 403 without the CSRF pair and 401 for a staff token or no session', async () => {
     expect((await exportData(LUIS)).status).toBe(401);
     expect((await exportData(ANA, false)).status).toBe(403);
     expect(
@@ -249,7 +249,7 @@ describe('POST /api/v1/me/data-export', () => {
         )
       ).status,
     ).toBe(401);
-    expect((await withCsrf(request(app).post('/api/v1/me/data-export'))).status).toBe(403);
+    expect((await withCsrf(request(app).post('/api/v1/me/data-export'))).status).toBe(401);
   });
 });
 

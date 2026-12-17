@@ -63,7 +63,7 @@ export function registerMeRoutes(app: Express, deps: MeDeps): void {
     next();
   };
   const signedIn = [noStore, deps.auth.requireCustomer()];
-  const write = [noStore, requireCsrf(deps.csrf), deps.auth.requireCustomer()];
+  const write = [noStore, deps.auth.requireCustomer(), requireCsrf(deps.csrf)];
 
   app.get('/api/v1/me/preferences', ...signedIn, async (_req: Request, res: Response) => {
     res.json(await deps.preferences.read(deps.venueId, userOf(res)));

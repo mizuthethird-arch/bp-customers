@@ -34,8 +34,8 @@ export function registerDataRequestRoutes(app: Express, deps: DataRequestDeps): 
   app.post(
     '/api/v1/me/data-export',
     noStore,
-    csrf,
     deps.auth.requireCustomer(),
+    csrf,
     async (_req: Request, res: Response) => {
       const userId = (res.locals.customer as { userId: string }).userId;
       const outcome = await deps.requests.requestExport(userId);
@@ -61,7 +61,7 @@ export function registerDataRequestRoutes(app: Express, deps: DataRequestDeps): 
     res.json({ requests: await deps.requests.list(status?.data) });
   });
 
-  app.patch('/api/v1/data-requests/:id', noStore, csrf, privacy, async (req: Request, res: Response) => {
+  app.patch('/api/v1/data-requests/:id', noStore, privacy, csrf, async (req: Request, res: Response) => {
     const parsed = patchInput.safeParse(req.body);
     if (!parsed.success)
       return refuse(res, 400, 'validation_error', 'status is done or rejected and note is at most 300 characters.');
