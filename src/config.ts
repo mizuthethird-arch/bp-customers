@@ -25,6 +25,10 @@ export function loadCustomersConfig(source: EnvSource = process.env) {
       S3_BUCKET: z.string().min(1),
       S3_ACCESS_KEY_ID: z.string().min(1),
       S3_SECRET_ACCESS_KEY: z.string().min(1),
+      POLICY_VERSION: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/)
+        .default('2026-12'),
       SWEEP_MS: z.coerce.number().int().min(1000).default(30_000),
     },
     source,

@@ -22,8 +22,8 @@ export interface ConsentsService {
   record(venueId: string, userId: string, input: ConsentInput): Promise<Consent | null>;
 }
 
-/** The dated consents of a customer account. Records are only added, never edited. */
-export function createConsentsService(deps: { pool: DbPool }): ConsentsService {
+/** The dated consents of a customer account. Records are only added, never edited, and always carry the published policy version. */
+export function createConsentsService(deps: { pool: DbPool; policyVersion: string }): ConsentsService {
   return {
     list: (venueId, userId) => latestConsents(deps.pool, venueId, userId),
 
@@ -37,7 +37,7 @@ export function createConsentsService(deps: { pool: DbPool }): ConsentsService {
           userId,
           kind: input.kind,
           granted: input.granted,
-          policyVersion: input.policy_version,
+          policyVersion: deps.policyVersion,
           source: input.source,
         });
         await createOutbox({ producer: 'customers', venueId }).enqueue(tx, 'consent.changed', {
