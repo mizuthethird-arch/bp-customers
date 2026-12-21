@@ -95,6 +95,12 @@ describe('customers consumer', () => {
     expect(await count()).toBe(1);
   });
 
+  it('records an order.created with a promotion', async () => {
+    const before = await count();
+    await publish(orderCreated({ promotion_id: 'promo-1', discount_cents: 200 }));
+    await waitFor(async () => (await count()) === before + 1);
+  });
+
   it('writes no phone, email or name to the logs', () => {
     const text = logs.join('');
     expect(text).not.toMatch(/600111222|ana@example\.test|Ana/);
