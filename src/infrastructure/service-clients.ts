@@ -24,7 +24,7 @@ const profileBody = z.object({
   email: z.string(),
   display_name: z.string(),
   phone: z.string().nullable(),
-  locale: z.string(),
+  locale: z.enum(['es', 'gl']),
 });
 
 const PLAIN_ID = /^[A-Za-z0-9-]{1,36}$/;

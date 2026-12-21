@@ -28,7 +28,7 @@ export interface AccountProfile {
   email: string;
   display_name: string;
   phone: string | null;
-  locale: string;
+  locale: 'es' | 'gl';
 }
 
 /** The profile of one customer account, read from identity. */
