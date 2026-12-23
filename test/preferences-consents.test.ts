@@ -148,13 +148,13 @@ describe('GET and PATCH /api/v1/me/preferences', () => {
 });
 
 describe('POST and GET /api/v1/me/consents', () => {
-  it('writes a dated record and publishes consent.changed with no customer id for an account without orders', async () => {
+  it('writes a dated record and publishes consent.changed with the id of the account, before its first order', async () => {
     const res = await send('post', '/me/consents', await customerCookie(ANA), consent('marketing', true));
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ kind: 'marketing', granted: true, policy_version: '2026-12', source: 'pwa' });
     expect(new Date(res.body.created_at).getTime()).toBeGreaterThan(0);
     expectMatchesOpenApi(res, 'customers', 'postMeConsents');
-    expect(await events('consent.changed')).toEqual([{ customer_id: null, kind: 'marketing', granted: true }]);
+    expect(await events('consent.changed')).toEqual([{ customer_id: ANA, kind: 'marketing', granted: true }]);
   });
 
   it('stores the policy version the service publishes, not the one the browser sends', async () => {
@@ -168,15 +168,13 @@ describe('POST and GET /api/v1/me/consents', () => {
     expect(res.body.policy_version).toBe('2026-12');
   });
 
-  it('names the customer when the account has ordered', async () => {
+  it('keeps the id of the account, the one the orders carry, after it has ordered', async () => {
     await db.pool.query(
       `INSERT INTO customers (id, venue_id, user_id, first_order_at, last_order_at, orders_count) VALUES (?, ?, ?, NOW(3), NOW(3), 1)`,
       ['55555555-5555-4555-8555-555555555555', BAR_PRAZA_VENUE_ID, ANA],
     );
     await send('post', '/me/consents', await customerCookie(ANA), consent('push', true));
-    expect(await events('consent.changed')).toEqual([
-      { customer_id: '55555555-5555-4555-8555-555555555555', kind: 'push', granted: true },
-    ]);
+    expect(await events('consent.changed')).toEqual([{ customer_id: ANA, kind: 'push', granted: true }]);
   });
 
   it('never edits a record: a change adds one and the list shows the latest of each kind', async () => {

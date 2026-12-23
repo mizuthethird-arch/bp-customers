@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createOutbox, withTransaction, type DbPool } from '@barpraza/service-kit';
 import {
-  customerIdOf,
   insertConsent,
   latestConsents,
   readConsent,
@@ -18,7 +17,7 @@ export interface ConsentInput {
 
 export interface ConsentsService {
   list(venueId: string, userId: string): Promise<Consent[]>;
-  /** Appends a record and publishes consent.changed. Answers null for a withdrawn privacy consent, which only deleting the account does. */
+  /** Appends a record and publishes consent.changed with the id of the account, the one the orders carry. Answers null for a withdrawn privacy consent, which only deleting the account does. */
   record(venueId: string, userId: string, input: ConsentInput): Promise<Consent | null>;
 }
 
@@ -41,7 +40,7 @@ export function createConsentsService(deps: { pool: DbPool; policyVersion: strin
           source: input.source,
         });
         await createOutbox({ producer: 'customers', venueId }).enqueue(tx, 'consent.changed', {
-          customer_id: await customerIdOf(tx, venueId, userId),
+          customer_id: userId,
           kind: input.kind,
           granted: input.granted,
         });
