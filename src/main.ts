@@ -13,9 +13,11 @@ import { createConsentsService } from './application/consents.service.js';
 import { createCustomersService } from './application/customers.service.js';
 import { createDataRequestsService } from './application/data-requests.service.js';
 import { createPreferencesService } from './application/preferences.service.js';
+import { forgetOldGuests } from './application/retention.js';
 import { createS3Store } from './adapters/s3-store.js';
 import { loadCustomersConfig } from './config.js';
 import { startCustomersConsumer } from './consumers/customers.consumer.js';
+import { startDailyJob } from './infrastructure/daily-job.js';
 import { createOrdersReader, createProfileReader, createServiceDataReader } from './infrastructure/service-clients.js';
 
 const config = loadCustomersConfig();
@@ -66,6 +68,12 @@ const sweeper = setInterval(() => {
   dataRequests.sweep().catch((error: unknown) => logger.error({ err: error }, 'data request sweep failed'));
 }, config.SWEEP_MS);
 sweeper.unref();
+const retention = startDailyJob({
+  name: 'retention',
+  isOn: config.RETENTION === 'on',
+  logger,
+  run: () => forgetOldGuests(pool, config.GUEST_RETENTION_MONTHS),
+});
 
 const app = buildApp({
   serviceName: config.SERVICE_NAME,
@@ -91,6 +99,7 @@ listenForShutdown({
     consumer,
     relay,
     { stop: () => Promise.resolve(clearInterval(sweeper)) },
+    retention,
     { stop: () => broker.close() },
     { stop: async () => valkey.disconnect() },
   ],
