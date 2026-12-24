@@ -34,6 +34,8 @@ export function loadCustomersConfig(source: EnvSource = process.env) {
         .string()
         .regex(/^\d{4}-\d{2}$/)
         .default('2027-01'),
+      RETENTION: z.enum(['on', 'off']).default('off'),
+      GUEST_RETENTION_MONTHS: z.coerce.number().int().positive().default(12),
       SWEEP_MS: z.coerce.number().int().min(1000).default(30_000),
     },
     source,
