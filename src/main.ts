@@ -16,7 +16,7 @@ import { createPreferencesService } from './application/preferences.service.js';
 import { createS3Store } from './adapters/s3-store.js';
 import { loadCustomersConfig } from './config.js';
 import { startCustomersConsumer } from './consumers/customers.consumer.js';
-import { createOrdersReader, createProfileReader } from './infrastructure/service-clients.js';
+import { createOrdersReader, createProfileReader, createServiceDataReader } from './infrastructure/service-clients.js';
 
 const config = loadCustomersConfig();
 const logger = createLogger(config.LOG_LEVEL);
@@ -43,6 +43,16 @@ const dataRequests = createDataRequestsService({
   venueId: config.VENUE_ID,
   orders: createOrdersReader({ orderingUrl: config.ORDERING_URL, getServiceToken: auth.getServiceToken }),
   profiles: createProfileReader({ identityUrl: config.IDENTITY_URL, getServiceToken: auth.getServiceToken }),
+  serviceData: createServiceDataReader({
+    urls: {
+      payments: config.PAYMENTS_URL,
+      notify: config.NOTIFY_URL,
+      growth: config.GROWTH_URL,
+      booking: config.BOOKING_URL,
+      channels: config.CHANNELS_URL,
+    },
+    getServiceToken: auth.getServiceToken,
+  }),
   store: createS3Store({
     endpoint: config.S3_ENDPOINT,
     bucket: config.S3_BUCKET,

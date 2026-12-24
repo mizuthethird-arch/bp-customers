@@ -16,6 +16,11 @@ const base = {
   CUSTOMER_PHONE_PEPPER: 'a-pepper-of-at-least-32-characters-long',
   IDENTITY_URL: 'http://identity:3000',
   ORDERING_URL: 'http://ordering:3000',
+  PAYMENTS_URL: 'http://payments:3000',
+  NOTIFY_URL: 'http://notify:3000',
+  GROWTH_URL: 'http://growth:3000',
+  BOOKING_URL: 'http://booking:3000',
+  CHANNELS_URL: 'http://channels:3000',
   SERVICE_CLIENT_SECRET: 'secret',
   PUBLIC_URL: 'https://bp.localhost',
   S3_ENDPOINT: 'http://seaweedfs:8333',
@@ -40,6 +45,10 @@ describe('loadCustomersConfig', () => {
   it('reads the policy version and refuses a bad one', () => {
     expect(loadCustomersConfig({ ...base, POLICY_VERSION: '2027-03' }).POLICY_VERSION).toBe('2027-03');
     expect(() => loadCustomersConfig({ ...base, POLICY_VERSION: 'v1' })).toThrow();
+  });
+
+  it.each(['PAYMENTS_URL', 'NOTIFY_URL', 'GROWTH_URL', 'BOOKING_URL', 'CHANNELS_URL'])('needs %s', (name) => {
+    expect(() => loadCustomersConfig({ ...base, [name]: '' })).toThrow();
   });
 
   it('refuses a missing or short phone pepper', () => {

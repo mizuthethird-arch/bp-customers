@@ -31,7 +31,7 @@ import {
 } from '../infrastructure/data-requests.repository.js';
 import { readPreferences, DEFAULT_PREFERENCES } from '../infrastructure/preferences.repository.js';
 import type { Db } from '../infrastructure/customers.repository.js';
-import type { ObjectStore, OrdersReader, ProfileReader } from '../ports/clients.js';
+import type { ObjectStore, OrdersReader, ProfileReader, ServiceDataReader } from '../ports/clients.js';
 import { customerIdOf } from '../infrastructure/consents.repository.js';
 import { usualItems } from '../infrastructure/customers.repository.js';
 
@@ -40,6 +40,7 @@ export interface DataRequestsDeps {
   venueId: string;
   orders: OrdersReader;
   profiles: ProfileReader;
+  serviceData: ServiceDataReader;
   store: ObjectStore;
   /** Where a customer opens the export link, without a trailing slash. */
   publicUrl: string;
@@ -56,7 +57,7 @@ export interface StaffActor {
 }
 
 export interface DataRequestsService {
-  /** Builds the export of one account, stores it and mails a link that works once for 24 hours. */
+  /** Builds the export of one account, stores it and mails a link that works once during 7 days. */
   requestExport(userId: string): Promise<ExportOutcome>;
   /** Opens the erasure of one account, or answers the one already open. It waits while an order is open. */
   openErasure(userId: string): Promise<DataRequest>;
@@ -109,6 +110,10 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
       if (profile === null) return { missing: true };
       const at = now();
       const orders = await deps.orders.ordersOf(userId);
+      const kept = await deps.serviceData.dataOf(
+        userId,
+        orders.map((order) => order.id),
+      );
       const customerId = await customerIdOf(pool, venueId, userId);
       const files = {
         'perfil.json': { ...profile },
@@ -116,6 +121,11 @@ export function createDataRequestsService(deps: DataRequestsDeps): DataRequestsS
         'consentimientos.json': await latestConsents(pool, venueId, userId),
         'pedidos.json': orders,
         'habituales.json': customerId === null ? [] : await usualItems(pool, customerId),
+        'pagos.json': kept.payments,
+        'avisos.json': kept.notify,
+        'fidelidad.json': kept.growth,
+        'lista-de-espera.json': kept.booking,
+        'whatsapp.json': kept.channels,
       };
       const zip = zipSync(
         Object.fromEntries(
