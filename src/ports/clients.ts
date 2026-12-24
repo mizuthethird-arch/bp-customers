@@ -31,6 +31,14 @@ export interface AccountProfile {
   locale: 'es' | 'gl';
 }
 
+/** What the other services keep about one customer account, by service. */
+export type ServiceData = Record<DataService, Record<string, unknown[]>>;
+export type DataService = 'payments' | 'notify' | 'growth' | 'booking' | 'channels';
+
+export interface ServiceDataReader {
+  dataOf(userId: string, orderIds: string[]): Promise<ServiceData>;
+}
+
 /** The profile of one customer account, read from identity. */
 export interface ProfileReader {
   profileOf(userId: string): Promise<AccountProfile | null>;

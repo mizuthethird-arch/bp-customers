@@ -2,7 +2,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createS3Store } from '../src/adapters/s3-store.js';
-import { createOrdersReader, createProfileReader } from '../src/infrastructure/service-clients.js';
+import {
+  createOrdersReader,
+  createProfileReader,
+  createServiceDataReader,
+} from '../src/infrastructure/service-clients.js';
 import { startFakeS3, type FakeS3 } from './support/fake-s3.js';
 
 const ORDER = {
@@ -23,6 +27,7 @@ let url: string;
 let fake: FakeS3;
 const calls: { path: string; authorization: string | undefined }[] = [];
 const ordersStatus = 200;
+let refusing = '';
 let ordersBody: unknown = { orders: [ORDER] };
 
 beforeAll(async () => {
@@ -33,6 +38,13 @@ beforeAll(async () => {
     };
     if (req.url?.startsWith('/internal/customers/u-1/orders')) return send(ordersStatus, ordersBody);
     if (req.url === '/internal/customers/u-4/orders') return void res.writeHead(200).end('not json');
+    if (req.url?.includes('/internal/customers/u-1/data')) {
+      const [service] = req.url.slice(1).split('/');
+      if (service === refusing) return send(403, {});
+      const ids = new URL(req.url, 'http://x').searchParams.get('order_ids');
+      if (service === 'payments') return send(200, { payments: ids?.split(',') ?? [], saved_cards: ['4242'] });
+      return send(200, { [String(service)]: [1] });
+    }
     if (req.url === '/internal/customers/u-1') return send(200, PROFILE);
     if (req.url === '/internal/customers/u-2') return send(404, { error: { code: 'not_found', message: 'nope' } });
     if (req.url === '/internal/customers/u-3') return send(403, {});
@@ -83,6 +95,46 @@ describe('the profile reader', () => {
     expect(await reader().profileOf('u-2')).toBeNull();
     await expect(reader().profileOf('u-3')).rejects.toThrow('403');
     await expect(reader().profileOf('a/b')).rejects.toThrow('plain id');
+  });
+});
+
+describe('the reader of the data of every service', () => {
+  const reader = () =>
+    createServiceDataReader({
+      urls: {
+        payments: `${url}/payments`,
+        notify: `${url}/notify`,
+        growth: `${url}/growth`,
+        booking: `${url}/booking`,
+        channels: `${url}/channels`,
+      },
+      getServiceToken,
+    });
+
+  it('asks each service with a customers.data token', async () => {
+    expect(await reader().dataOf('u-1', ['o-1', 'o-2'])).toEqual({
+      payments: { payments: ['o-1', 'o-2'], saved_cards: ['4242'] },
+      notify: { notify: [1] },
+      growth: { growth: [1] },
+      booking: { booking: [1] },
+      channels: { channels: [1] },
+    });
+    expect(calls.at(-1)?.authorization).toBe('Bearer token-for-customers.data');
+  });
+
+  it('asks payments in parts for a customer with many orders, with the saved cards once', async () => {
+    const ids = Array.from({ length: 450 }, (_, index) => `o-${String(index)}`);
+    const before = calls.length;
+    const { payments } = await reader().dataOf('u-1', ids);
+    expect(payments).toEqual({ payments: ids, saved_cards: ['4242'] });
+    expect(calls.slice(before).filter((call) => call.path.startsWith('/payments'))).toHaveLength(3);
+  });
+
+  it('fails when one service refuses and for an id that is not plain', async () => {
+    refusing = 'growth';
+    await expect(reader().dataOf('u-1', [])).rejects.toThrow('growth answered 403');
+    refusing = '';
+    await expect(reader().dataOf('../x', [])).rejects.toThrow('plain id');
   });
 });
 

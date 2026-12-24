@@ -12,13 +12,19 @@ import {
 import { unzipSync, strFromU8 } from 'fflate';
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createConsentsService } from '../src/application/consents.service.js';
 import { createCustomersService } from '../src/application/customers.service.js';
 import { createDataRequestsService } from '../src/application/data-requests.service.js';
 import { createPreferencesService } from '../src/application/preferences.service.js';
-import type { AccountProfile, CustomerOrder, ObjectStore } from '../src/ports/clients.js';
+import type {
+  AccountProfile,
+  CustomerOrder,
+  ObjectStore,
+  ServiceData,
+  ServiceDataReader,
+} from '../src/ports/clients.js';
 import { withTransaction } from '@barpraza/service-kit';
 
 const VENUE = BAR_PRAZA_VENUE_ID;
@@ -49,6 +55,17 @@ let profiles: Record<string, AccountProfile | null>;
 let files: Map<string, Uint8Array>;
 let clock: Date;
 let ordersFail = false;
+let servicesFail = false;
+const KEPT: ServiceData = {
+  payments: { saved_cards: [{ last4: '4242' }] },
+  notify: { messages: [{ channel: 'email' }] },
+  growth: { loyalty_cards: [{ stamps: 3 }] },
+  booking: { waitlist: [] },
+  channels: { conversations: [] },
+};
+const dataOf = vi.fn<ServiceDataReader['dataOf']>(() =>
+  servicesFail ? Promise.reject(new Error('growth down')) : Promise.resolve(KEPT),
+);
 
 const store: ObjectStore = {
   put: (key, bytes) => Promise.resolve(void files.set(key, bytes)),
@@ -64,6 +81,7 @@ const service = () =>
         ordersFail ? Promise.reject(new Error('ordering down')) : Promise.resolve(orders[userId] ?? []),
     },
     profiles: { profileOf: (userId) => Promise.resolve(profiles[userId] ?? null) },
+    serviceData: { dataOf },
     store,
     publicUrl: ORIGIN,
     now: () => clock,
@@ -112,6 +130,7 @@ beforeEach(async () => {
   };
   files = new Map();
   ordersFail = false;
+  servicesFail = false;
   await db.pool.query(
     `INSERT INTO customers (id, venue_id, user_id, name, phone_hash, phone_last3, email, first_order_at, last_order_at, orders_count)
      VALUES (?, ?, ?, 'Ana Pérez', ?, '456', 'ana@example.com', NOW(3), NOW(3), 1)`,
@@ -193,7 +212,7 @@ describe('POST /api/v1/me/data-export', () => {
       customer_id: ANA,
       email: 'ana@example.com',
       locale: 'gl',
-      expires_at: '2026-12-15T12:00:00.000Z',
+      expires_at: '2026-12-21T12:00:00.000Z',
     });
     expect(String(ready?.['export_url'])).toMatch(
       /^https:\/\/bp\.localhost\/api\/v1\/data-exports\/[A-Za-z0-9_-]{43}$/,
@@ -201,12 +220,22 @@ describe('POST /api/v1/me/data-export', () => {
     const [key] = [...files.keys()];
     const unzipped = unzipSync(files.get(key as string) as Uint8Array);
     expect(Object.keys(unzipped).sort()).toEqual([
+      'avisos.json',
       'consentimientos.json',
+      'fidelidad.json',
       'habituales.json',
+      'lista-de-espera.json',
+      'pagos.json',
       'pedidos.json',
       'perfil.json',
       'preferencias.json',
+      'whatsapp.json',
     ]);
+    const read = (name: string): unknown => JSON.parse(strFromU8(unzipped[name] as Uint8Array));
+    expect(dataOf).toHaveBeenLastCalledWith(ANA, ['order-1']);
+    expect(['pagos', 'avisos', 'fidelidad', 'lista-de-espera', 'whatsapp'].map((name) => read(`${name}.json`))).toEqual(
+      [KEPT.payments, KEPT.notify, KEPT.growth, KEPT.booking, KEPT.channels],
+    );
     expect(JSON.parse(strFromU8(unzipped['perfil.json'] as Uint8Array))).toMatchObject({
       email: 'ana@example.com',
       phone: '+34986123456',
@@ -225,6 +254,13 @@ describe('POST /api/v1/me/data-export', () => {
     const unzipped = unzipSync([...files.values()][0] as Uint8Array);
     expect(JSON.parse(strFromU8(unzipped['habituales.json'] as Uint8Array))).toEqual([]);
     expect(JSON.parse(strFromU8(unzipped['pedidos.json'] as Uint8Array))).toEqual([]);
+  });
+
+  it('opens no request and stores no file when a service does not answer', async () => {
+    servicesFail = true;
+    expect((await exportData()).status).toBe(500);
+    expect(files.size).toBe(0);
+    expect(await count('data_requests')).toBe(0);
   });
 
   it('answers 409 request_open while an export is on its way and keeps no second file', async () => {
@@ -273,7 +309,7 @@ describe('GET /api/v1/data-exports/{token}', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('application/zip');
     expect(res.headers['content-disposition']).toContain('attachment');
-    expect(Object.keys(unzipSync(new Uint8Array(res.body as Buffer))).length).toBe(5);
+    expect(Object.keys(unzipSync(new Uint8Array(res.body as Buffer))).length).toBe(10);
     expect(files.size).toBe(0);
     const again = await request(app).get(`/api/v1/data-exports/${token}`);
     expect(again.status).toBe(404);
@@ -285,7 +321,7 @@ describe('GET /api/v1/data-exports/{token}', () => {
     const token = await link();
     expect((await request(app).get(`/api/v1/data-exports/${'a'.repeat(43)}`)).status).toBe(404);
     expect((await request(app).get('/api/v1/data-exports/short')).status).toBe(404);
-    clock = new Date('2026-12-15T12:00:01.000Z');
+    clock = new Date('2026-12-21T12:00:01.000Z');
     expect((await request(app).get(`/api/v1/data-exports/${token}`)).status).toBe(404);
   });
 
@@ -401,9 +437,9 @@ describe('the answers of the services', () => {
   const reply = (requestId: string, name: string) =>
     withTransaction(db.pool, (tx) => service().recordReply(tx, requestId, name));
 
-  it('closes the erasure when ordering and payments have answered, once', async () => {
+  it('closes the erasure when every service has answered, once', async () => {
     const id = (await erasure(ANA)).body.id as string;
-    await reply(id, 'ordering');
+    for (const name of ['ordering', 'notify', 'growth', 'booking', 'channels']) await reply(id, name);
     expect((await list('?status=processing')).body.requests).toHaveLength(1);
     await reply(id, 'ordering');
     await reply(id, 'payments');
@@ -414,7 +450,7 @@ describe('the answers of the services', () => {
       expect.arrayContaining([expect.objectContaining({ action: 'customers.erasure_done' })]),
     );
     await reply(id, 'payments');
-    expect(await count('erasure_replies')).toBe(2);
+    expect(await count('erasure_replies')).toBe(6);
   });
 
   it('ignores an answer for an unknown request or for an access request', async () => {
@@ -534,7 +570,7 @@ describe('the sweep of export links', () => {
     await exportData();
     await service().sweep();
     expect(files.size).toBe(1);
-    clock = new Date('2026-12-15T12:00:01.000Z');
+    clock = new Date('2026-12-21T12:00:01.000Z');
     await service().sweep();
     expect(files.size).toBe(0);
     expect((await list('?status=done')).body.requests[0].note).toBe('link_expired');

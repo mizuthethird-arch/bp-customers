@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import type { AccountProfile, CustomerOrder, OrdersReader, ProfileReader } from '../ports/clients.js';
+import type {
+  AccountProfile,
+  CustomerOrder,
+  DataService,
+  OrdersReader,
+  ProfileReader,
+  ServiceDataReader,
+} from '../ports/clients.js';
 
 type GetToken = (scope: string) => Promise<string>;
 
@@ -26,6 +33,11 @@ const profileBody = z.object({
   phone: z.string().nullable(),
   locale: z.enum(['es', 'gl']),
 });
+
+const serviceDataBody = z.record(z.string(), z.array(z.unknown()));
+
+/** Payments gets the order ids in the address, which has a size limit. */
+const ORDERS_PER_CALL = 200;
 
 const PLAIN_ID = /^[A-Za-z0-9-]{1,36}$/;
 
@@ -58,6 +70,48 @@ export function createProfileReader(settings: { identityUrl: string; getServiceT
       if (status === 404) return null;
       if (status !== 200) throw new Error(`identity answered ${String(status)}`);
       return profileBody.parse(body);
+    },
+  };
+}
+
+/** Reads what each service keeps about an account with a customers.data token. It fails when one does not answer, so no export is incomplete. */
+export function createServiceDataReader(settings: {
+  urls: Record<DataService, string>;
+  getServiceToken: GetToken;
+}): ServiceDataReader {
+  async function read(service: DataService, userId: string, query = ''): Promise<Record<string, unknown[]>> {
+    const token = await settings.getServiceToken('customers.data');
+    const { status, body } = await readJson(
+      `${settings.urls[service]}/internal/customers/${userId}/data${query}`,
+      token,
+    );
+    if (status !== 200) throw new Error(`${service} answered ${String(status)}`);
+    return serviceDataBody.parse(body);
+  }
+
+  async function readPayments(userId: string, orderIds: string[]): Promise<Record<string, unknown[]>> {
+    const data: Record<string, unknown[]> = {};
+    for (let start = 0; start === 0 || start < orderIds.length; start += ORDERS_PER_CALL) {
+      const ids = orderIds.slice(start, start + ORDERS_PER_CALL).join(',');
+      const part = await read('payments', userId, `?order_ids=${ids}`);
+      for (const [name, rows] of Object.entries(part)) {
+        data[name] = name === 'saved_cards' ? rows : [...(data[name] ?? []), ...rows];
+      }
+    }
+    return data;
+  }
+
+  return {
+    async dataOf(userId, orderIds) {
+      if (!PLAIN_ID.test(userId)) throw new Error('user id is not a plain id');
+      const [payments, notify, growth, booking, channels] = await Promise.all([
+        readPayments(userId, orderIds),
+        read('notify', userId),
+        read('growth', userId),
+        read('booking', userId),
+        read('channels', userId),
+      ]);
+      return { payments, notify, growth, booking, channels };
     },
   };
 }
