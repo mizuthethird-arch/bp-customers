@@ -12,7 +12,7 @@ import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { createConsentsService } from '../src/application/consents.service.js';
+import { createConsentsService, type ConsentInput } from '../src/application/consents.service.js';
 import { createCustomersService } from '../src/application/customers.service.js';
 import { createPreferencesService } from '../src/application/preferences.service.js';
 
@@ -191,6 +191,18 @@ describe('POST and GET /api/v1/me/consents', () => {
       (list.body.consents as { kind: string; granted: boolean }[]).map((c) => [c.kind, c.granted]),
     );
     expect(byKind).toEqual({ privacy: true, marketing: false });
+  });
+
+  it('keeps an older consent valid with its version after the published version is raised', async () => {
+    const cookie = await customerCookie(ANA);
+    await send('post', '/me/consents', cookie, consent('privacy', true));
+    const raised = createConsentsService({ pool: db.pool, policyVersion: '2027-01' });
+    const added = await raised.record(BAR_PRAZA_VENUE_ID, ANA, consent('marketing', true) as ConsentInput);
+    expect(added?.policy_version).toBe('2027-01');
+    const list = await raised.list(BAR_PRAZA_VENUE_ID, ANA);
+    expect(list).toHaveLength(2);
+    expect(list.find((item) => item.kind === 'privacy')).toMatchObject({ granted: true, policy_version: '2026-12' });
+    expect(list.find((item) => item.kind === 'marketing')).toMatchObject({ granted: true, policy_version: '2027-01' });
   });
 
   it('answers 409 use_account_delete when the privacy consent is withdrawn and writes nothing', async () => {
