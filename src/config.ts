@@ -33,7 +33,7 @@ export function loadCustomersConfig(source: EnvSource = process.env) {
       POLICY_VERSION: z
         .string()
         .regex(/^\d{4}-\d{2}$/)
-        .default('2026-12'),
+        .default('2027-01'),
       SWEEP_MS: z.coerce.number().int().min(1000).default(30_000),
     },
     source,

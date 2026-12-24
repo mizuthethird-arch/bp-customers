@@ -39,7 +39,7 @@ describe('loadCustomersConfig', () => {
     expect(config.S3_BUCKET).toBe('bp-exports');
     expect(config.CSRF_COOKIE).toBe('__Host-bp_csrf');
     expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://admin.localhost']);
-    expect(config.POLICY_VERSION).toBe('2026-12');
+    expect(config.POLICY_VERSION).toBe('2027-01');
   });
 
   it('reads the policy version and refuses a bad one', () => {
